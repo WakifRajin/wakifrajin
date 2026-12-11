@@ -249,16 +249,19 @@ async function gql1(query) {
   return j.data;
 }
 
+// Query the user by login: with the Actions token, `viewer` would be the github-actions bot.
+const LOGIN = process.env.GITHUB_REPOSITORY_OWNER || 'WakifRajin';
+
 async function fetchStats() {
   const coll = `contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}} totalCommitContributions restrictedContributionsCount`;
-  const base = await gql(`{viewer{login createdAt followers{totalCount}
+  const base = await gql(`{user(login:"${LOGIN}"){login createdAt followers{totalCount}
     repositories(ownerAffiliations:OWNER,isFork:false,first:100){totalCount nodes{stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}
     contributionsCollection{${coll}}}}`);
-  const v = base.viewer, now = new Date();
+  const v = base.user, now = new Date();
   // All-time totals and streaks: one contributionsCollection per calendar year.
   const hist = {};
   for (let y = new Date(v.createdAt).getUTCFullYear(); y <= now.getUTCFullYear(); y++)
-    hist[y] = (await gql(`{viewer{contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}}}}`)).viewer.contributionsCollection;
+    hist[y] = (await gql(`{user(login:"${LOGIN}"){contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}}}}`)).user.contributionsCollection;
 
   const days = new Map();
   let allContrib = 0, allCommits = 0;
