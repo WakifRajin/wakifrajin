@@ -228,9 +228,9 @@ function footer() {
 // Markup/build languages that say little about what I write.
 const SKIP_LANG = new Set(['HTML', 'CSS', 'SCSS', 'ShaderLab', 'HLSL', 'GLSL', 'CMake', 'Makefile', 'Jupyter Notebook', 'Dockerfile', 'Batchfile', 'PowerShell', 'Procfile', 'TeX']);
 
-async function gql(query, tries = 4) {
+async function gql(query, token = process.env.GITHUB_TOKEN, tries = 4) {
   for (let i = 1; ; i++) {
-    try { return await gql1(query); } catch (e) {
+    try { return await gql1(query, token); } catch (e) {
       if (i >= tries) throw e;
       console.log(`GraphQL attempt ${i} failed, retrying: ${e.message.slice(0, 120)}`);
       await new Promise((r) => setTimeout(r, 3000 * i));
@@ -238,10 +238,10 @@ async function gql(query, tries = 4) {
   }
 }
 
-async function gql1(query) {
+async function gql1(query, token) {
   const r = await fetch('https://api.github.com/graphql', {
     method: 'POST',
-    headers: { authorization: `bearer ${process.env.GITHUB_TOKEN}`, 'content-type': 'application/json', 'user-agent': 'profile-art' },
+    headers: { authorization: `bearer ${token}`, 'content-type': 'application/json', 'user-agent': 'profile-art' },
     body: JSON.stringify({ query }),
   });
   const j = await r.json();
@@ -251,17 +251,21 @@ async function gql1(query) {
 
 // Query the user by login: with the Actions token, `viewer` would be the github-actions bot.
 const LOGIN = process.env.GITHUB_REPOSITORY_OWNER || 'WakifRajin';
+// Contribution calendar: the token that sees what the public profile shows, where private work
+// (org repos included) appears as anonymous counts. A fine-grained PAT drops org private work.
+const CAL = process.env.CALENDAR_TOKEN || process.env.GITHUB_TOKEN;
 
 async function fetchStats() {
   const coll = `contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}} totalCommitContributions restrictedContributionsCount`;
   const base = await gql(`{user(login:"${LOGIN}"){login createdAt followers{totalCount}
     repositories(ownerAffiliations:OWNER,isFork:false,first:100){totalCount nodes{stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}
     contributionsCollection{${coll}}}}`);
+  const yearCal = (await gql(`{user(login:"${LOGIN}"){contributionsCollection{${coll}}}}`, CAL)).user.contributionsCollection.contributionCalendar;
   const v = base.user, now = new Date();
   // All-time totals and streaks: one contributionsCollection per calendar year.
   const hist = {};
   for (let y = new Date(v.createdAt).getUTCFullYear(); y <= now.getUTCFullYear(); y++)
-    hist[y] = (await gql(`{user(login:"${LOGIN}"){contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}}}}`)).user.contributionsCollection;
+    hist[y] = (await gql(`{user(login:"${LOGIN}"){contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}}}}`, CAL)).user.contributionsCollection;
 
   const days = new Map();
   let allContrib = 0, allCommits = 0;
@@ -283,7 +287,6 @@ async function fetchStats() {
     stars += r.stargazerCount;
     for (const e of r.languages.edges) if (!SKIP_LANG.has(e.node.name)) lang.set(e.node.name, (lang.get(e.node.name) || 0) + e.size);
   }
-  const yearCal = v.contributionsCollection.contributionCalendar;
   return {
     weeks: yearCal.weeks.map((w) => w.contributionDays.map((d) => d.contributionCount)),
     yearContrib: yearCal.totalContributions, allContrib, allCommits, current, longest,

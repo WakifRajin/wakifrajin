@@ -22,7 +22,8 @@ jobs:
       - name: Build SVGs
         run: node assets/build.mjs
         env:
-          GITHUB_TOKEN: ${{ secrets.CARDS_TOKEN || secrets.GITHUB_TOKEN }}  # CARDS_TOKEN = PAT that can read private repos
+          GITHUB_TOKEN: ${{ secrets.CARDS_TOKEN || secrets.GITHUB_TOKEN }}  # repos, stars, languages; CARDS_TOKEN = read-only PAT that sees private repos
+          CALENDAR_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # contribution calendar as the public profile shows it
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
