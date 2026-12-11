@@ -228,7 +228,17 @@ function footer() {
 // Markup/build languages that say little about what I write.
 const SKIP_LANG = new Set(['HTML', 'CSS', 'SCSS', 'ShaderLab', 'HLSL', 'GLSL', 'CMake', 'Makefile', 'Jupyter Notebook', 'Dockerfile', 'Batchfile', 'PowerShell', 'Procfile', 'TeX']);
 
-async function gql(query) {
+async function gql(query, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await gql1(query); } catch (e) {
+      if (i >= tries) throw e;
+      console.log(`GraphQL attempt ${i} failed, retrying: ${e.message.slice(0, 120)}`);
+      await new Promise((r) => setTimeout(r, 3000 * i));
+    }
+  }
+}
+
+async function gql1(query) {
   const r = await fetch('https://api.github.com/graphql', {
     method: 'POST',
     headers: { authorization: `bearer ${process.env.GITHUB_TOKEN}`, 'content-type': 'application/json', 'user-agent': 'profile-art' },
@@ -246,10 +256,9 @@ async function fetchStats() {
     contributionsCollection{${coll}}}}`);
   const v = base.viewer, now = new Date();
   // All-time totals and streaks: one contributionsCollection per calendar year.
-  let years = '';
+  const hist = {};
   for (let y = new Date(v.createdAt).getUTCFullYear(); y <= now.getUTCFullYear(); y++)
-    years += `y${y}:contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}} `;
-  const hist = (await gql(`{viewer{${years}}}`)).viewer;
+    hist[y] = (await gql(`{viewer{contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}}}}`)).viewer.contributionsCollection;
 
   const days = new Map();
   let allContrib = 0, allCommits = 0;
