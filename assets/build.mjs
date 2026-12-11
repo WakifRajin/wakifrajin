@@ -204,19 +204,6 @@ function stack() {
   return frame(W, H, defs, aurora(W, H, blobs) + stars(W, H, 25) + title + body, css + STAR_CSS);
 }
 
-// ───────────────────────────── section header ─────────────────────────────
-function header(text) {
-  const W = 1200, H = 90;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">
-<defs><linearGradient id="u" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${C.cyan}"/><stop offset=".5" stop-color="${C.violet}"/><stop offset="1" stop-color="${C.mars}" stop-opacity="0"/></linearGradient></defs>
-<style>.d{animation:p 2.4s ease-in-out infinite}@keyframes p{0%,100%{opacity:.35}50%{opacity:1}}${REDUCED}</style>
-<circle cx="14" cy="46" r="7" fill="${C.mars}" class="d"/>
-<text x="38" y="58" font-family="${SANS}" font-size="34" font-weight="800" fill="${C.violet}">${esc(text)}</text>
-<rect x="38" y="72" width="0" height="4" rx="2" fill="url(#u)"><animate attributeName="width" from="0" to="${W - 60}" dur="1.6s" fill="freeze"/></rect>
-</svg>
-`;
-}
-
 // ───────────────────────────── footer (waves) ─────────────────────────────
 function footer() {
   const W = 1200, H = 200;
@@ -237,5 +224,134 @@ function footer() {
   return frame(W, H, defs, stars(W, H, 30, 110) + body, css);
 }
 
-const files = { 'hero.svg': hero(), 'about.svg': about(), 'stack.svg': stack(), 'footer.svg': footer(), 'h-stats.svg': header('stats') };
+// ───────────────────────────── stats (needs GITHUB_TOKEN) ─────────────────────────────
+// Markup/build languages that say little about what I write.
+const SKIP_LANG = new Set(['HTML', 'CSS', 'SCSS', 'ShaderLab', 'HLSL', 'GLSL', 'CMake', 'Makefile', 'Jupyter Notebook', 'Dockerfile', 'Batchfile', 'PowerShell', 'Procfile', 'TeX']);
+
+async function gql(query) {
+  const r = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { authorization: `bearer ${process.env.GITHUB_TOKEN}`, 'content-type': 'application/json', 'user-agent': 'profile-art' },
+    body: JSON.stringify({ query }),
+  });
+  const j = await r.json();
+  if (!r.ok || j.errors) throw new Error(JSON.stringify(j.errors || j));
+  return j.data;
+}
+
+async function fetchStats() {
+  const coll = `contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}} totalCommitContributions restrictedContributionsCount`;
+  const base = await gql(`{viewer{login createdAt followers{totalCount}
+    repositories(ownerAffiliations:OWNER,isFork:false,first:100){totalCount nodes{stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}
+    contributionsCollection{${coll}}}}`);
+  const v = base.viewer, now = new Date();
+  // All-time totals and streaks: one contributionsCollection per calendar year.
+  let years = '';
+  for (let y = new Date(v.createdAt).getUTCFullYear(); y <= now.getUTCFullYear(); y++)
+    years += `y${y}:contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){${coll}} `;
+  const hist = (await gql(`{viewer{${years}}}`)).viewer;
+
+  const days = new Map();
+  let allContrib = 0, allCommits = 0;
+  for (const c of Object.values(hist)) {
+    allContrib += c.contributionCalendar.totalContributions;
+    allCommits += c.totalCommitContributions;
+    for (const w of c.contributionCalendar.weeks) for (const d of w.contributionDays) days.set(d.date, d.contributionCount);
+  }
+  const sorted = [...days.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).filter(([d]) => d <= new Date(now.getTime() + 14 * 3600e3).toISOString().slice(0, 10)); // calendar dates are local; UTC+14 is the latest "today" anywhere
+  let longest = 0, run = 0;
+  for (const [, n] of sorted) { run = n ? run + 1 : 0; longest = Math.max(longest, run); }
+  let i = sorted.length - 1, current = 0;
+  if (i >= 0 && !sorted[i][1]) i--; // today not counted yet is not a break
+  for (; i >= 0 && sorted[i][1]; i--) current++;
+
+  const lang = new Map();
+  let stars = 0;
+  for (const r of v.repositories.nodes) {
+    stars += r.stargazerCount;
+    for (const e of r.languages.edges) if (!SKIP_LANG.has(e.node.name)) lang.set(e.node.name, (lang.get(e.node.name) || 0) + e.size);
+  }
+  const yearCal = v.contributionsCollection.contributionCalendar;
+  return {
+    weeks: yearCal.weeks.map((w) => w.contributionDays.map((d) => d.contributionCount)),
+    yearContrib: yearCal.totalContributions, allContrib, allCommits, current, longest,
+    repos: v.repositories.totalCount, stars, followers: v.followers.totalCount,
+    langs: [...lang.entries()].sort((a, b) => b[1] - a[1]),
+    updated: now.toISOString().slice(0, 10),
+  };
+}
+
+function shade(hex, k) { // k<0 darker, k>0 lighter
+  const n = parseInt(hex.slice(1), 16), ch = [n >> 16, (n >> 8) & 255, n & 255];
+  return '#' + ch.map((c) => Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k).toString(16).padStart(2, '0')).join('');
+}
+
+function stats(s) {
+  const W = 1200, H = 640;
+  const fmt = (n) => n.toLocaleString('en-US');
+  const blobs = [[1000, 120, 170, C.violet, -90, 60, 13], [160, 520, 150, C.cyan, 100, -40, 15], [760, 470, 130, C.mars, -70, -50, 11]];
+  const defs = `<linearGradient id="num" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.cyan}"/><stop offset="1" stop-color="${C.violet}"/></linearGradient>
+<linearGradient id="fire" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="${C.mars}"/></linearGradient>`;
+  let body = `<text x="64" y="72" font-family="${SANS}" font-size="30" font-weight="800" fill="${C.ink}">stats</text><rect x="64" y="86" width="0" height="4" rx="2" fill="url(#edge)"><animate attributeName="width" from="0" to="90" dur="1.2s" fill="freeze"/></rect>`;
+
+  // Tiles: 2 × 3.
+  const tiles = [
+    [fmt(s.yearContrib), 'contributions', 'num'], [fmt(s.allCommits), 'total commits', 'num'],
+    [`${s.current}d`, 'current streak', 'fire'], [`${s.longest}d`, 'longest streak', 'fire'],
+    [fmt(s.repos), 'repositories', 'num'], [fmt(s.stars), 'stars', 'num'],
+  ];
+  tiles.forEach(([n, label, g], i) => {
+    const x = 64 + (i % 2) * 196, y = 122 + Math.floor(i / 2) * 124;
+    body += `<g class="pop" style="animation-delay:${f(.15 + i * .1)}s">
+<rect x="${x}" y="${y}" width="180" height="108" rx="18" fill="#fff" fill-opacity=".045" stroke="#fff" stroke-opacity=".09"/>
+<text x="${x + 20}" y="${y + 58}" font-family="${SANS}" font-size="40" font-weight="800" fill="url(#${g})" letter-spacing="-1">${n}</text>
+<text x="${x + 20}" y="${y + 86}" font-family="${MONO}" font-size="14" fill="${C.dim}">${label}</text></g>`;
+  });
+
+  // 3D contribution skyline: weeks run left→right, weekdays recede up-right; one prism per day.
+  const wk = s.weeks, max = Math.max(1, ...wk.flat());
+  const WV = [11.3, -1.6], DV = [5, -5], ox = 486, oy = 462, gap = .84, levels = ['#8b5cf6', '#c06cf0', C.pink, C.mars, '#fbbf24'];
+  const pt = (w, d, h = 0) => [ox + w * WV[0] + (6 - d) * DV[0], oy + w * WV[1] + (6 - d) * DV[1] - h];
+  const poly = (ps, fill) => `<path d="M${ps.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z" fill="${fill}"/>`;
+  let sky = '';
+  for (let d = 0; d < 7; d++) for (let w = 0; w < wk.length; w++) { // back row (d=0, Sunday) first
+    const n = wk[w][d];
+    if (n === undefined) continue;
+    const g = (1 - gap) / 2, c = (ww, dd, h) => pt(w + g + ww * gap, d - g - dd * gap, h);
+    if (!n) { sky += `<g class="rise" style="animation-delay:${f(.3 + w * .02)}s">${poly([c(0, 0, 0), c(1, 0, 0), c(1, 1, 0), c(0, 1, 0)], '#ffffff12')}</g>`; continue; }
+    const r = Math.sqrt(n / max), h = 4 + 150 * r, col = levels[Math.min(4, Math.floor(r * 5))];
+    sky += `<g class="rise" style="animation-delay:${f(.3 + w * .02)}s">` +
+      poly([c(0, 1, 0), c(1, 1, 0), c(1, 1, h), c(0, 1, h)], shade(col, -.3)) +   // front
+      poly([c(1, 1, 0), c(1, 0, 0), c(1, 0, h), c(1, 1, h)], shade(col, -.55)) + // right
+      poly([c(0, 0, h), c(1, 0, h), c(1, 1, h), c(0, 1, h)], shade(col, .2)) + '</g>'; // top
+  }
+  body += sky;
+  body += `<text x="1136" y="150" text-anchor="end" font-family="${MONO}" font-size="15" fill="${C.dim}">last 12 months <tspan fill="${C.ink}">${fmt(s.yearContrib)}</tspan> contributions</text>`;
+
+  // Language bar.
+  const top = s.langs.slice(0, 6), total = s.langs.reduce((t, [, n]) => t + n, 0) || 1;
+  const rest = total - top.reduce((t, [, n]) => t + n, 0);
+  if (rest > 0) top.push(['other', rest]);
+  const pal = [C.mars, C.violet, C.cyan, C.pink, '#fbbf24', '#34d399', '#64748b'];
+  const bx = 64, bw = 1072, by = 532;
+  body += `<text x="64" y="${by - 18}" font-family="${MONO}" font-size="15" fill="${C.dim}">languages · by code size</text><clipPath id="bar"><rect x="${bx}" y="${by}" width="${bw}" height="14" rx="7"/></clipPath><g clip-path="url(#bar)"><rect x="${bx}" y="${by}" width="${bw}" height="14" fill="#fff" fill-opacity=".06"/>`;
+  let x = bx, lx = 64, legend = '';
+  top.forEach(([name, n], i) => {
+    const w = (n / total) * bw, pct = (100 * n / total).toFixed(1);
+    body += `<rect x="${f(x)}" y="${by}" width="0" height="14" fill="${pal[i]}"><animate attributeName="width" from="0" to="${f(w + .5)}" begin="${f(.6 + i * .12)}s" dur=".7s" fill="freeze"/></rect>`;
+    legend += `<circle cx="${lx + 6}" cy="${by + 45}" r="6" fill="${pal[i]}"/><text x="${lx + 20}" y="${by + 51}" font-family="${SANS}" font-size="17" fill="${C.ink}">${esc(name)} <tspan fill="${C.dim}" font-family="${MONO}" font-size="14">${pct}%</tspan></text>`;
+    x += w; lx += 28 + (name.length + pct.length + 2) * 9.6;
+  });
+  body += `</g>${legend}`;
+  body += `<text x="1136" y="${H - 22}" text-anchor="end" font-family="${MONO}" font-size="12" fill="${C.dim}" opacity=".6">updated ${s.updated}</text>`;
+
+  const css = auroraCss(blobs) +
+    `.pop{opacity:0;animation:pop .7s cubic-bezier(.2,.9,.3,1.2) forwards}@keyframes pop{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}` +
+    `.rise{opacity:0;animation:rise .9s cubic-bezier(.2,.8,.2,1) forwards}@keyframes rise{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}`;
+  return frame(W, H, defs, aurora(W, H, blobs) + body, css);
+}
+
+const files = { 'hero.svg': hero(), 'about.svg': about(), 'stack.svg': stack(), 'footer.svg': footer() };
+if (process.env.GITHUB_TOKEN) files['stats.svg'] = stats(await fetchStats());
+else console.log('GITHUB_TOKEN not set: keeping the existing stats.svg');
 for (const [n, s] of Object.entries(files)) { writeFileSync(join(OUT, n), s); console.log(n, s.length, 'bytes'); }

@@ -1,4 +1,4 @@
-name: Generate profile cards
+name: Generate profile art
 
 on:
   schedule:
@@ -6,19 +6,26 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/profile-cards.yml"]
+    paths: ["assets/build.mjs", ".github/workflows/profile-cards.yml"]
 
 permissions:
   contents: write
 
 jobs:
-  cards:
+  art:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: vn7n24fzkq/github-profile-summary-cards@release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build SVGs
+        run: node assets/build.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.CARDS_TOKEN || secrets.GITHUB_TOKEN }}  # CARDS_TOKEN = PAT that can read private repos
-        with:
-          USERNAME: ${{ github.repository_owner }}
-          BRANCH_NAME: main
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git diff --cached --quiet || { git commit -m "Update profile art" && git push; }

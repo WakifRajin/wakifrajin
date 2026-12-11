@@ -12,20 +12,7 @@
 
 <p><img src="./assets/stack.svg" width="100%" alt="Toolbox: ROS 2, PX4, ArduPilot, Embedded C, Controls, Python, C++, C#, C, JavaScript, Unity, Linux, Git, Firebase, CAD" /></p>
 
-<p><img src="./assets/h-stats.svg" width="100%" alt="Stats" /></p>
-
-<p align="center">
-  <img src="./profile-summary-card-output/tokyonight/0-profile-details.svg" width="100%" alt="Profile details" />
-</p>
-
-<p align="center">
-  <img height="170" src="./profile-summary-card-output/tokyonight/3-stats.svg" alt="GitHub stats" />
-  <img height="170" src="./profile-summary-card-output/tokyonight/2-most-commit-language.svg" alt="Top languages by commit" />
-</p>
-
-<p align="center">
-  <img src="https://streak-stats.demolab.com?user=wakifrajin&theme=tokyonight&hide_border=true&background=0b0d1a&ring=8b5cf6&fire=ff6b35&currStreakLabel=22d3ee" alt="GitHub streak" />
-</p>
+<p><img src="./assets/stats.svg" width="100%" alt="GitHub stats: contributions, commits, streaks, repositories, stars, a 3D contribution skyline and top languages" /></p>
 
 <p><img src="./assets/footer.svg" width="100%" alt="ad astra per aspera" /></p>
 
