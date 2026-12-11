@@ -16,3 +16,5 @@
 <p align="left">
   <img src="https://streak-stats.demolab.com?user=wakifrajin&theme=tokyonight&hide_border=true" alt="GitHub streak" />
 </p>
+
+<img src="https://px.wakifrajin-2b2.workers.dev/" alt="" width="1" height="1">
