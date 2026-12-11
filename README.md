@@ -2,7 +2,7 @@
 
 ![Profile views](https://komarev.com/ghpvc/?username=wakifrajin&label=Profile%20views&color=blueviolet&style=for-the-badge&base=2304)
 
-### 📊 GitHub Stats
+### Stats
 
 <p align="left">
   <img src="./profile-summary-card-output/tokyonight/0-profile-details.svg" alt="Profile details" />
