@@ -22,7 +22,7 @@
 <text x="280" y="180" font-family="'Segoe UI', Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="40" font-weight="800" fill="url(#num)" letter-spacing="-1">455</text>
 <text x="280" y="208" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace" font-size="14" fill="#a5a3c9">total commits</text></g><g class="pop" style="animation-delay:0.3s">
 <rect x="64" y="246" width="180" height="108" rx="18" fill="#fff" fill-opacity=".045" stroke="#fff" stroke-opacity=".09"/>
-<text x="84" y="304" font-family="'Segoe UI', Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="40" font-weight="800" fill="url(#fire)" letter-spacing="-1">2d</text>
+<text x="84" y="304" font-family="'Segoe UI', Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="40" font-weight="800" fill="url(#fire)" letter-spacing="-1">0d</text>
 <text x="84" y="332" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace" font-size="14" fill="#a5a3c9">current streak</text></g><g class="pop" style="animation-delay:0.5s">
 <rect x="260" y="246" width="180" height="108" rx="18" fill="#fff" fill-opacity=".045" stroke="#fff" stroke-opacity=".09"/>
 <text x="280" y="304" font-family="'Segoe UI', Inter, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="40" font-weight="800" fill="url(#fire)" letter-spacing="-1">22d</text>
