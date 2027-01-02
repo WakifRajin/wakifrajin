@@ -1,4 +1,4 @@
-// Rewrites the statistics line in README.md.  Run:  GITHUB_TOKEN=... node scripts/stats.mjs
+// Rewrites the statistics card in README.md.  Run:  GITHUB_TOKEN=... node scripts/stats.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const README = new URL('../README.md', import.meta.url);
@@ -9,6 +9,8 @@ const TOKEN = process.env.GITHUB_TOKEN;
 // Contribution calendar: the token that sees what the public profile shows, where private work
 // (org repos included) appears as anonymous counts. A fine-grained PAT drops org private work.
 const CAL = process.env.CALENDAR_TOKEN || TOKEN;
+// Same counter as the hidden komarev pixel in the README. Reading it adds one view.
+const VIEWS = 'https://komarev.com/ghpvc/?username=wakifrajin&base=2304';
 
 async function gql(query, token, tries = 4) {
   for (let i = 1; ; i++) {
@@ -33,7 +35,7 @@ async function gql1(query, token) {
 
 async function fetchStats() {
   const user = await gql(`{user(login:"${LOGIN}"){createdAt
-    repositories(ownerAffiliations:OWNER,isFork:false,first:100){nodes{stargazerCount}}}}`, TOKEN);
+    repositories(ownerAffiliations:OWNER,isFork:false,first:100){totalCount nodes{stargazerCount}}}}`, TOKEN);
   const year = await gql(`{user(login:"${LOGIN}"){contributionsCollection{contributionCalendar{totalContributions}}}}`, CAL);
 
   // contributionsCollection spans at most one year, so sum commits year by year.
@@ -44,19 +46,42 @@ async function fetchStats() {
   return {
     contributions: year.contributionsCollection.contributionCalendar.totalContributions,
     commits,
+    repos: user.repositories.totalCount,
     stars: user.repositories.nodes.reduce((t, r) => t + r.stargazerCount, 0),
   };
 }
 
+// The count is the last number in the badge's text. If the service is down, keep the previous value.
+async function fetchViews(previous) {
+  try {
+    const r = await fetch(VIEWS, { signal: AbortSignal.timeout(15000) });
+    const n = [...(await r.text()).matchAll(/>\s*([\d,]+)\s*</g)].at(-1)?.[1];
+    if (!r.ok || !n) throw new Error(`unexpected response (${r.status})`);
+    return Number(n.replaceAll(',', ''));
+  } catch (e) {
+    console.log(`Profile views not updated: ${e.message}`);
+    return previous;
+  }
+}
+
 function render(s) {
-  const n = (v) => v.toLocaleString('en-US');
-  return `**GitHub:** ${n(s.contributions)} contributions in the last 12 months, ${n(s.commits)} commits, ${n(s.stars)} stars`;
+  const rows = [
+    ['Contributions (last 12 months)', s.contributions],
+    ['Commits (all time)', s.commits],
+    ['Repositories', s.repos],
+    ['Stars', s.stars],
+    ['Profile views', s.views],
+  ].filter(([, v]) => v !== undefined).map(([k, v]) => [k, v.toLocaleString('en-US')]);
+  const kw = Math.max(...rows.map(([k]) => k.length)), vw = Math.max(...rows.map(([, v]) => v.length));
+  const body = rows.map(([k, v]) => `${k.padEnd(kw)}  ${v.padStart(vw)}`).join('\n');
+  return `<table align="center"><tr><td><pre>\n${body}\n</pre></td></tr></table>`;
 }
 
 if (!TOKEN) throw new Error('GITHUB_TOKEN is not set');
 const md = readFileSync(README, 'utf8');
 const block = /(<!-- stats:start -->)[\s\S]*?(<!-- stats:end -->)/;
 if (!block.test(md)) throw new Error('stats markers not found in README.md');
-const text = render(await fetchStats());
+const previous = md.match(/Profile views\s+([\d,]+)/)?.[1].replaceAll(',', '');
+const text = render({ ...await fetchStats(), views: await fetchViews(previous && Number(previous)) });
 writeFileSync(README, md.replace(block, (_, a, b) => `${a}\n${text}\n${b}`));
 console.log(text);
