@@ -18,7 +18,7 @@ Mechanical Engineering undergraduate at BUET. Software and Autonomy Division Lea
 **Results:** 8th place, European Rover Challenge Remote 2025. 1st place, Intra-BUET Soccer Bot Challenge 2024.
 
 <!-- stats:start -->
-**GitHub:** 1,851 contributions in the last 12 months, 545 commits, 39 stars
+**GitHub:** 1,852 contributions in the last 12 months, 546 commits, 39 stars
 <!-- stats:end -->
 
 <img src="https://px.wakifrajin-2b2.workers.dev/" alt="" width="1" height="1">
