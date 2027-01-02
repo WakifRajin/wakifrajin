@@ -19,8 +19,8 @@ Mechanical Engineering undergraduate at BUET. Software and Autonomy Division Lea
 
 <!-- stats:start -->
 <table align="center"><tr><td><pre>
-Contributions (last 12 months)  1,853
-Commits (all time)                547
+Contributions (last 12 months)  1,854
+Commits (all time)                548
 Repositories                       67
 Stars                              39
 Profile views                   2,461
