@@ -2,7 +2,7 @@
 
 Mechanical Engineering undergraduate at BUET. Software and Autonomy Division Lead at Team Interplanetar, BUET's Mars rover team. Looking for research and internship roles in robotics.
 
-[Portfolio](https://wakifrajin.github.io/portfolio/) | [LinkedIn](https://www.linkedin.com/in/azwadwakif)
+<p align="center"><a href="https://wakifrajin.github.io/portfolio/">Portfolio</a> | <a href="https://www.linkedin.com/in/azwadwakif">LinkedIn</a></p>
 
 ## Selected work
 
