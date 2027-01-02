@@ -9,7 +9,7 @@ const TOKEN = process.env.GITHUB_TOKEN;
 // Contribution calendar: the token that sees what the public profile shows, where private work
 // (org repos included) appears as anonymous counts. A fine-grained PAT drops org private work.
 const CAL = process.env.CALENDAR_TOKEN || TOKEN;
-// Same counter as the hidden komarev pixel in the README. Reading it adds one view.
+// Same counter as the hidden komarev pixel in the README.
 const VIEWS = 'https://komarev.com/ghpvc/?username=wakifrajin&base=2304';
 
 async function gql(query, token, tries = 4) {
