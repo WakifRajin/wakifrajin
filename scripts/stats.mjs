@@ -1,10 +1,7 @@
-// Rewrites the statistics block in README.md.  Run:  GITHUB_TOKEN=... node scripts/stats.mjs
+// Rewrites the statistics line in README.md.  Run:  GITHUB_TOKEN=... node scripts/stats.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const README = new URL('../README.md', import.meta.url);
-// Markup/build languages that say little about what I write.
-const SKIP_LANG = new Set(['HTML', 'CSS', 'SCSS', 'ShaderLab', 'HLSL', 'GLSL', 'CMake', 'Makefile', 'Jupyter Notebook', 'Dockerfile', 'Batchfile', 'PowerShell', 'Procfile', 'TeX']);
-const TOP_LANGS = 6;
 
 // Query the user by login: with the Actions token, `viewer` would be the github-actions bot.
 const LOGIN = process.env.GITHUB_REPOSITORY_OWNER || 'WakifRajin';
@@ -36,7 +33,7 @@ async function gql1(query, token) {
 
 async function fetchStats() {
   const user = await gql(`{user(login:"${LOGIN}"){createdAt
-    repositories(ownerAffiliations:OWNER,isFork:false,first:100){totalCount nodes{stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}}}`, TOKEN);
+    repositories(ownerAffiliations:OWNER,isFork:false,first:100){nodes{stargazerCount}}}}`, TOKEN);
   const year = await gql(`{user(login:"${LOGIN}"){contributionsCollection{contributionCalendar{totalContributions}}}}`, CAL);
 
   // contributionsCollection spans at most one year, so sum commits year by year.
@@ -44,38 +41,16 @@ async function fetchStats() {
   for (let y = new Date(user.createdAt).getUTCFullYear(); y <= new Date().getUTCFullYear(); y++)
     commits += (await gql(`{user(login:"${LOGIN}"){contributionsCollection(from:"${y}-01-01T00:00:00Z",to:"${y}-12-31T23:59:59Z"){totalCommitContributions}}}`, CAL)).contributionsCollection.totalCommitContributions;
 
-  const langs = new Map();
-  let stars = 0;
-  for (const r of user.repositories.nodes) {
-    stars += r.stargazerCount;
-    for (const { size, node } of r.languages.edges)
-      if (!SKIP_LANG.has(node.name)) langs.set(node.name, (langs.get(node.name) || 0) + size);
-  }
   return {
     contributions: year.contributionsCollection.contributionCalendar.totalContributions,
-    commits, stars, repos: user.repositories.totalCount,
-    langs: [...langs].sort((a, b) => b[1] - a[1]),
+    commits,
+    stars: user.repositories.nodes.reduce((t, r) => t + r.stargazerCount, 0),
   };
 }
 
 function render(s) {
-  const total = s.langs.reduce((t, [, n]) => t + n, 0) || 1;
-  const top = s.langs.slice(0, TOP_LANGS);
-  const rest = total - top.reduce((t, [, n]) => t + n, 0);
-  if (rest > 0) top.push(['Other', rest]);
-
-  const counts = [
-    ['Contributions (last 12 months)', s.contributions],
-    ['Commits (all time)', s.commits],
-    ['Repositories', s.repos],
-    ['Stars', s.stars],
-  ].map(([k, v]) => [k, v.toLocaleString('en-US')]);
-  const langs = top.map(([k, n]) => [k, `${(100 * n / total).toFixed(1)}%`]);
-
-  const rows = [...counts, ...langs];
-  const kw = Math.max(...rows.map(([k]) => k.length)), vw = Math.max(...rows.map(([, v]) => v.length));
-  const line = ([k, v]) => `${k.padEnd(kw)}  ${v.padStart(vw)}`;
-  return ['```text', ...counts.map(line), '', 'Languages (by code size)', '-'.repeat(kw + vw + 2), ...langs.map(line), '```'].join('\n');
+  const n = (v) => v.toLocaleString('en-US');
+  return `**GitHub:** ${n(s.contributions)} contributions in the last 12 months, ${n(s.commits)} commits, ${n(s.stars)} stars`;
 }
 
 if (!TOKEN) throw new Error('GITHUB_TOKEN is not set');
